@@ -3,13 +3,13 @@ from sqlalchemy.orm import Session
 
 from database import get_db
 from schemas.match import (
+    ActionCreateRequest,
+    ActionResponse,
     BoxingEventRequest,
-    LatestPunchResponse,
+    LatestActionResponse,
     MatchCreate,
     MatchResponse,
     MatchStatusResponse,
-    PunchCreateRequest,
-    PunchResponse,
 )
 from schemas.round import (
     RoundFinishRequest,
@@ -52,26 +52,26 @@ def create_match_endpoint(
 
 
 @router.post(
-    "/punch",
-    response_model=PunchResponse,
+    "/action",
+    response_model=ActionResponse,
     status_code=status.HTTP_201_CREATED,
 )
-def create_punch_endpoint(
-    data: PunchCreateRequest,
-) -> PunchResponse:
-    return match_event_service.save_punch(
+def create_action_endpoint(
+    data: ActionCreateRequest,
+) -> ActionResponse:
+    return match_event_service.save_action(
         player=data.player,
-        power=data.power,
+        action=data.action,
     )
 
 
 @router.get(
-    "/latest-punch",
-    response_model=LatestPunchResponse,
+    "/latest-action",
+    response_model=LatestActionResponse,
 )
-def get_latest_punch_endpoint() -> LatestPunchResponse:
-    return LatestPunchResponse(
-        punch=match_event_service.get_latest_punch(),
+def get_latest_action_endpoint() -> LatestActionResponse:
+    return LatestActionResponse(
+        latest_action=match_event_service.get_latest_action(),
     )
 
 
@@ -187,4 +187,4 @@ def finish_round_endpoint(
         match_id=match_id,
         round_id=round_id,
         winner_name=data.winner_name,
-    )
+    )
