@@ -6,25 +6,30 @@ export type MatchPlayer =
   | "playerA"
   | "playerB";
 
-export type PunchResponse = {
+export type MatchAction =
+  | "punch"
+  | "combo"
+  | "guard";
+
+export type ActionResponse = {
   id: number;
   player: MatchPlayer;
-  power: number;
+  action: MatchAction;
   timestamp: string;
 };
 
-export type LatestPunchResponse = {
-  punch: PunchResponse | null;
+export type LatestActionResponse = {
+  latest_action: ActionResponse | null;
 };
 
 const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL ??
   "http://127.0.0.1:8000";
 
-export async function getLatestPunch():
-Promise<LatestPunchResponse> {
+export async function getLatestAction():
+Promise<LatestActionResponse> {
   const response = await fetch(
-    `${API_BASE_URL}/api/matches/latest-punch`,
+    `${API_BASE_URL}/api/matches/latest-action`,
     {
       method: "GET",
       headers: {
@@ -35,11 +40,11 @@ Promise<LatestPunchResponse> {
 
   if (!response.ok) {
     throw new Error(
-      `最新パンチの取得に失敗しました: ${response.status}`,
+      `最新アクションの取得に失敗しました: ${response.status}`,
     );
   }
 
-  return response.json() as Promise<LatestPunchResponse>;
+  return response.json() as Promise<LatestActionResponse>;
 }
 
 export async function getMatchStatus():
@@ -61,4 +66,4 @@ Promise<MatchStatus> {
   }
 
   return response.json() as Promise<MatchStatus>;
-}
+}

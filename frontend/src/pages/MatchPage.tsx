@@ -15,8 +15,8 @@ import {
   type CommentaryRequest,
 } from "../api/commentaryApi";
 import {
-  getLatestPunch,
-  type PunchResponse,
+  getLatestAction,
+  type ActionResponse,
 } from "../api/matchApi";
 import { useMatchStatus } from "../hooks/useMatchStatus";
 import { useSoundEffects } from "../hooks/useSoundEffects";
@@ -67,13 +67,17 @@ type PlayerPanelProps = {
 };
 
 const COMMENTARY_DISPLAY_TIME = 3000;
-const PUNCH_POLLING_INTERVAL = 1000;
+const ACTION_POLLING_INTERVAL = 1000;
 const MAX_HP = 100;
 const INITIAL_MATCH_TIME = 45;
 const DAMAGE_DIVISOR = 10;
 const COMBO_TEST_DAMAGE_PER_HIT = 6;
 /** ガードボタンを押してからガードが続く時間(ミリ秒) */
 const GUARD_DURATION = 1500;
+/** キーボードから届いたパンチの威力(固定値) */
+const KEYBOARD_PUNCH_POWER = 87;
+/** キーボードから届いたコンボのヒット数(固定値) */
+const KEYBOARD_COMBO_HIT_COUNT = 3;
 
 function clampHp(hp: number): number {
   return Math.min(MAX_HP, Math.max(0, hp));
@@ -238,7 +242,7 @@ export default function MatchPage({
 
   const commentaryTimerRef = useRef<number | null>(null);
   const finishStartedRef = useRef(false);
-  const lastProcessedPunchIdRef = useRef<number | null>(null);
+  const lastProcessedActionIdRef = useRef<number | null>(null);
   const isPollingRef = useRef(false);
   const hasInitializedStatusRef = useRef(false);
 
@@ -497,25 +501,36 @@ export default function MatchPage({
     [playComboMotion, playSound, registerBlockedAttack],
   );
 
-  const processReceivedPunch = useCallback(
-    (punch: PunchResponse): void => {
-      if (lastProcessedPunchIdRef.current === punch.id) {
+  /** バックエンドから届いたアクション(キーボード操作)を種類ごとに振り分ける */
+  const processReceivedAction = useCallback(
+    (latestAction: ActionResponse): void => {
+      if (lastProcessedActionIdRef.current === latestAction.id) {
         return;
       }
 
-      lastProcessedPunchIdRef.current = punch.id;
+      lastProcessedActionIdRef.current = latestAction.id;
 
-      // ガードされたときは実況APIを呼ばない
-      if (registerHit(punch.player, punch.power)) {
-        void handleMatchEvent(
-          createPunchEvent(punch.player, punch.power),
-        );
+      const { player, action } = latestAction;
+
+      // キーボード操作では実況コメント(handleMatchEvent)は出さない
+      switch (action) {
+        case "punch":
+          registerHit(player, KEYBOARD_PUNCH_POWER);
+          break;
+
+        case "combo":
+          registerComboSequence(player, KEYBOARD_COMBO_HIT_COUNT);
+          break;
+
+        case "guard":
+          startGuard(player);
+          break;
       }
     },
-    [handleMatchEvent, registerHit],
+    [registerComboSequence, registerHit, startGuard],
   );
 
-  const pollLatestPunch = useCallback(async (): Promise<void> => {
+  const pollLatestAction = useCallback(async (): Promise<void> => {
     if (isPollingRef.current || isFinishing) {
       return;
     }
@@ -523,27 +538,28 @@ export default function MatchPage({
     isPollingRef.current = true;
 
     try {
-      const response = await getLatestPunch();
+      const response = await getLatestAction();
 
-      if (isCountdownActive) {
-        // カウントダウン中のパンチ(前の試合の残りを含む)は既読扱いにして無視する
-        lastProcessedPunchIdRef.current =
-          response.punch?.id ?? null;
+      // 試合中(カウントダウン後かつタイマー動作中)以外のアクションは
+      // 既読扱いにして無視する。前の試合の残りや一時停止中の入力もここで捨てる
+      if (isCountdownActive || !isTimerRunning) {
+        lastProcessedActionIdRef.current =
+          response.latest_action?.id ?? null;
         return;
       }
 
-      if (response.punch !== null) {
-        processReceivedPunch(response.punch);
+      if (response.latest_action !== null) {
+        processReceivedAction(response.latest_action);
       }
     } catch (error) {
       console.error(
-        "最新パンチの取得に失敗しました",
+        "最新アクションの取得に失敗しました",
         error,
       );
     } finally {
       isPollingRef.current = false;
     }
-  }, [isCountdownActive, isFinishing, processReceivedPunch]);
+  }, [isCountdownActive, isFinishing, isTimerRunning, processReceivedAction]);
 
   // カウントダウン終了(FIGHT!)で試合開始
   const handleCountdownComplete = useCallback((): void => {
@@ -553,16 +569,16 @@ export default function MatchPage({
   }, [handleMatchEvent]);
 
   useEffect(() => {
-    void pollLatestPunch();
+    void pollLatestAction();
 
     const pollingTimer = window.setInterval(() => {
-      void pollLatestPunch();
-    }, PUNCH_POLLING_INTERVAL);
+      void pollLatestAction();
+    }, ACTION_POLLING_INTERVAL);
 
     return () => {
       window.clearInterval(pollingTimer);
     };
-  }, [pollLatestPunch]);
+  }, [pollLatestAction]);
 
   useEffect(() => {
     return () => {

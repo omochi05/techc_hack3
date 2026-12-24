@@ -42,24 +42,29 @@ class MatchResponse(BaseModel):
     created_at: datetime
 
 
-class PunchCreateRequest(BaseModel):
+# キーボードなどから送られてくる操作の種類
+MatchAction = Literal[
+    "punch",
+    "combo",
+    "guard",
+]
+
+
+class ActionCreateRequest(BaseModel):
     player: MatchPlayer
-
-    power: float = Field(
-        ge=0,
-        description="パンチの威力",
-    )
+    action: MatchAction
 
 
-class PunchResponse(BaseModel):
+class ActionResponse(BaseModel):
     id: int
     player: MatchPlayer
-    power: float
+    action: MatchAction
     timestamp: datetime
 
 
-class LatestPunchResponse(BaseModel):
-    punch: PunchResponse | None
+class LatestActionResponse(BaseModel):
+    latest_action: ActionResponse | None
+
 
 class BoxingEventRequest(BaseModel):
     type: BoxingEventType
@@ -120,4 +125,4 @@ class MatchStatusResponse(BaseModel):
     player1_strong_hits: int
     player2_strong_hits: int
 
-    logs: list[str]
+    logs: list[str]
