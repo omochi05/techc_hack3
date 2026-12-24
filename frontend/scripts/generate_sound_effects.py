@@ -13,8 +13,6 @@ OUTPUT_DIR = Path(__file__).resolve().parent.parent / "src" / "assets" / "sounds
 random.seed(53)
 
 
-
-
 def silence(seconds: float) -> list[float]:
     return [0.0] * int(SAMPLE_RATE * seconds)
 
@@ -51,9 +49,6 @@ def fade_out(samples: list[float], seconds: float = 0.01) -> list[float]:
     return samples
 
 
-\
-
-
 def thump(duration: float, start_freq: float, end_freq: float, decay: float) -> list[float]:
     samples: list[float] = []
     phase = 0.0
@@ -84,7 +79,6 @@ def chime(duration: float, freqs: list[float], decay: float) -> list[float]:
         value = sum(math.sin(2 * math.pi * f * t) for f in freqs) / len(freqs)
         samples.append(value * envelope)
     return samples
-
 
 
 def make_punch() -> list[float]:
